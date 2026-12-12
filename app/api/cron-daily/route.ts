@@ -4,6 +4,7 @@ import { sendMessage } from '@/lib/telegram'
 import { getRecords, getFunnel, rm, todayISO, type Rec } from '@/lib/records'
 import { propose, proposeAndNotify, runAutopilot } from '@/lib/actions'
 import { SCHEDULED, type ProposalDraft } from '@/agents/registry'
+import { buildDealerBrief } from '@/lib/dealer-brief'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // THE ONE daily cron (Vercel Hobby allows 2; we ship 1, reserve the other).
@@ -65,14 +66,30 @@ export async function GET(req: Request) {
     proposed = (data ?? []) as any[]
   }
 
-  const brief = buildBrief(f, { cashIn, cashOut, owed }, proposed)
+  // ① 8 AM DEALER BRIEF (ONE Victory data): the owner's own team + Central totals.
+  //    Falls back to the old money brief only if the dealer database isn't connected.
+  let message: string
+  let dealerBrief: string | null = null
+  try {
+    const { data: owner } = await supabase.from('app_users').select('display_name').eq('role', 'owner').maybeSingle()
+    const name = String(owner?.display_name || 'Boss')
+    dealerBrief = await buildDealerBrief(name.toUpperCase(), name.split(' ').slice(1).join(' ') || name)
+  } catch (e) {
+    console.error('[CFO] dealer brief failed:', e)
+  }
+  if (dealerBrief) {
+    message = dealerBrief + (proposed.length ? `\n\n🙋 <b>${proposed.length}</b> waiting on your YES in Approvals.` : '')
+  } else {
+    const brief = buildBrief(f, { cashIn, cashOut, owed }, proposed)
+    let narrative: string | null = null
+    if (process.env.ANTHROPIC_API_KEY?.trim()) narrative = await chiefOfStaff(rows, today)
+    message = `${brief}${narrative ? `\n\n🐱 <b>Jarvis Oyen</b>\n${narrative}` : ''}`
+  }
 
-  // ② Optional Jarvis-Oyen narrative — a warm chief-of-staff paragraph. Only when a
-  //    key is set; its absence NEVER blocks the mandated brief above.
-  let narrative: string | null = null
-  if (process.env.ANTHROPIC_API_KEY?.trim()) narrative = await chiefOfStaff(rows, today)
-
-  const message = `${brief}${narrative ? `\n\n🐱 <b>Jarvis Oyen</b>\n${narrative}` : ''}`
+  // ?dry=1 (still needs the secret): return the text without sending or running agents.
+  if (new URL(req.url).searchParams.get('dry') === '1') {
+    return Response.json({ ok: true, dry: true, brief: dealerBrief ? 'dealer' : 'money', message })
+  }
 
   // Send the brief.
   const to = recipients()
@@ -127,6 +144,7 @@ export async function GET(req: Request) {
     ok: true,
     sent,
     recipients: to.length,
+    brief: dealerBrief ? 'dealer' : 'money',
     needs_yes: proposed.length,
     proposals_created: created,
   })
