@@ -6,14 +6,14 @@ import type { MetadataRoute } from 'next'
 // makes the installed app open full-screen, like a native app.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Tech Wave AI',
-    short_name: 'Tech Wave AI',
+    name: 'TAN-AI Office',
+    short_name: 'TAN-AI Office',
     description: 'Your Money Robot — one AI HQ for the whole business.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
     background_color: '#FAF7F2',
-    theme_color: '#6257E1',
+    theme_color: '#044191',
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

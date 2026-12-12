@@ -6,10 +6,10 @@ import ConnStatus from './_components/ConnStatus'
 import { getPendingCount } from '@/lib/records'
 
 export const metadata: Metadata = {
-  title: 'Tech Wave AI',
+  title: 'TAN-AI Office',
   description: 'Your Money Robot — one AI HQ for the whole business.',
   manifest: '/manifest.webmanifest',
-  appleWebApp: { capable: true, title: 'Tech Wave AI', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'TAN-AI Office', statusBarStyle: 'default' },
 }
 
 // theme-color drives the phone status-bar tint when installed to the home screen.
@@ -27,7 +27,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <div className="app">
           {/* Desktop sidebar — hidden on phones (BottomNav takes over ≤768px). */}
           <aside className="side">
-            <div className="brand"><img className="logo" src="/icons/logo.png" alt="" aria-hidden="true" /> Tech Wave AI</div>
+            <div className="brand"><img className="logo" src="/icons/logo.png" alt="" aria-hidden="true" /> TAN-AI Office</div>
             <Nav pendingCount={pending} />
             <p className="hint">One <code>records</code> table behind every tab. Your robots live in <code>agents/</code>.</p>
           </aside>
