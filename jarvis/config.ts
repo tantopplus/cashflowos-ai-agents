@@ -16,7 +16,7 @@
 export const JARVIS = {
   // ── 👉 WHO ────────────────────────────────────────────────────────────────
   /** What your business is called. Jarvis introduces itself with this. */
-  businessName: 'Tech Wave AI', // e.g. 'Bright Cafe'
+  businessName: 'TAN-AI Office', // e.g. 'Bright Cafe'
   /** What Jarvis should call you. */
   ownerName: '',               // e.g. 'boss' · 'Kingsley'
   /** What you sell, in one line. */
