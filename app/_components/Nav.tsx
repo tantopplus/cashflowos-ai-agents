@@ -1,58 +1,67 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import Icon from './Icon'
+import { signOut } from '@/app/auth-actions'
+import type { IconName } from '@/lib/tabs'
 
-// 👉 The desktop sidebar tabs, grouped under micro-cap section labels.
-//    Adding a tab? Add ONE line to the right group here, add the SAME tab to
-//    BottomNav.tsx (bottom bar or the More sheet, so it shows on phones too),
-//    and create app/<name>/page.tsx.
-//    See docs/add-a-tab-prompt.md for the copy-paste prompt that does all three.
-export const NAV_GROUPS: { label: string; tabs: { href: string; label: string }[] }[] = [
-  { label: 'Overview', tabs: [
-    { href: '/', label: 'Dashboard' },
-  ] },
-  { label: 'Money', tabs: [
-    { href: '/cash-in', label: 'Cash In' },
-    { href: '/cash-out', label: 'Cash Out' },
-  ] },
-  { label: 'Pipeline', tabs: [
-    { href: '/leads', label: 'Leads' },
-    { href: '/customers', label: 'Customers' },
-  ] },
-  { label: 'Work', tabs: [
-    { href: '/content', label: 'Content' },
-    { href: '/tasks', label: 'Tasks' },
-  ] },
-  { label: 'Robot', tabs: [
-    { href: '/approvals', label: 'Approvals' },
-    { href: '/employees', label: 'AI Employees' },
-    { href: '/vault', label: 'Vault' },
-  ] },
-]
+// The desktop sidebar. It only receives the tabs this person may open (worked out
+// on the server in layout.tsx), so nobody sees links they can't use.
+export type NavTab = { href: string; label: string; icon: IconName; group: string }
 
-// Flat list kept for anything that wants every tab in one array.
-export const TABS = NAV_GROUPS.flatMap(g => g.tabs)
+export async function doSignOut() {
+  await signOut()
+  window.location.href = '/login'
+}
 
-// `pendingCount` is an optional seam: pass it (from a server component that
-// already knows the number) to show the clay 🙋 badge on Approvals. We never
-// fetch here — a client nav must stay free of its own server round-trips.
-export default function Nav({ pendingCount }: { pendingCount?: number }) {
+export default function Nav({
+  tabs, pendingCount, signupCount, isOwner, name, username,
+}: {
+  tabs: NavTab[]
+  pendingCount: number
+  signupCount: number
+  isOwner: boolean
+  name: string
+  username: string
+}) {
   const path = usePathname()
+  const groups = Array.from(new Set(tabs.map(t => t.group)))
+  const link = (href: string, label: string, icon: IconName, badge?: number) => (
+    <Link key={href} href={href} className={path === href ? 'active' : ''}>
+      <span className="nav-ico"><Icon name={icon} /></span>
+      <span className="nav-text">{label}</span>
+      {badge ? <span className="nav-badge" aria-label={`${badge} waiting`}>{badge}</span> : null}
+    </Link>
+  )
+
   return (
     <nav className="nav">
-      {NAV_GROUPS.map(group => (
-        <div className="nav-group" key={group.label}>
-          <p className="nav-label">{group.label}</p>
-          {group.tabs.map(t => (
-            <Link key={t.href} href={t.href} className={path === t.href ? 'active' : ''}>
-              <span>{t.label}</span>
-              {t.href === '/approvals' && pendingCount ? (
-                <span className="nav-badge" aria-label={`${pendingCount} pending`}>{pendingCount}</span>
-              ) : null}
-            </Link>
-          ))}
+      <div className="nav-group">{link('/', 'Home', 'home')}</div>
+      {groups.map(g => (
+        <div className="nav-group" key={g}>
+          <p className="nav-label">{g}</p>
+          {tabs.filter(t => t.group === g).map(t => link(t.href, t.label, t.icon, t.href === '/approvals' ? pendingCount : 0))}
         </div>
       ))}
+      {isOwner ? (
+        <div className="nav-group">
+          <p className="nav-label">Owner</p>
+          {link('/admin', 'Admin', 'shield', signupCount)}
+        </div>
+      ) : null}
+
+      <div className="nav-user">
+        <Link href="/account" className="nav-me" title="Change password">
+          <span className="uavatar sm" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
+          <span className="nav-me-text">
+            <b>{name}</b>
+            <small>@{username}{isOwner ? ' · owner' : ''}</small>
+          </span>
+        </Link>
+        <button type="button" className="nav-out" onClick={doSignOut} title="Sign out" aria-label="Sign out">
+          <Icon name="logout" />
+        </button>
+      </div>
     </nav>
   )
 }

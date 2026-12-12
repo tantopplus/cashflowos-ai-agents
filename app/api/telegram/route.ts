@@ -150,6 +150,38 @@ async function handleCallback(cb: any): Promise<Response> {
 
   const [verb, idStr] = data.split(':')
   const actionId = Number(idStr)
+
+  // ---- New team sign-up: approve / reject (only the owner's chat gets these) ----
+  if ((verb === 'usr_ok' || verb === 'usr_no') && Number.isFinite(actionId)) {
+    if (String(fromId) !== String(process.env.OWNER_CHAT_ID ?? '').trim()) {
+      await answerCallbackQuery(cbId, 'Only the owner can approve sign-ups.')
+      return Response.json({ ok: true })
+    }
+    const { data: rows } = await supabase
+      .from('app_users')
+      .update({ status: verb === 'usr_ok' ? 'active' : 'rejected' })
+      .eq('id', actionId)
+      .eq('role', 'member')
+      .eq('status', 'pending') // once-only: a second tap changes nothing
+      .select('display_name')
+    const who = rows?.[0]?.display_name
+    if (chatId && messageId) await editMessageReplyMarkup(chatId, messageId)
+    if (!who) {
+      await answerCallbackQuery(cbId, 'Already handled.')
+      return Response.json({ ok: true })
+    }
+    await answerCallbackQuery(cbId, verb === 'usr_ok' ? 'Approved ✅' : 'Rejected ❌')
+    if (chatId) {
+      await sendMessage(
+        chatId,
+        verb === 'usr_ok'
+          ? `✅ ${who} can now sign in. Open the <b>Admin</b> tab to tick which tabs they can use — until you do, they only see the Home page.`
+          : `❌ ${who}'s sign-up was rejected.`,
+      )
+    }
+    return Response.json({ ok: true })
+  }
+
   if (!Number.isFinite(actionId) || (verb !== 'apr' && verb !== 'rej')) {
     await answerCallbackQuery(cbId, 'Unknown button.')
     return Response.json({ ok: true })

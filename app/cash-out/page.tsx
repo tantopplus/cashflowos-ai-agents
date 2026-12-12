@@ -5,10 +5,12 @@
 import { getRecords, rm, m, todayISO } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
+import { requireTab } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
 export default async function CashOut() {
+  await requireTab('cash-out') // 🔒 signed in + allowed to see this tab
   const all = await getRecords()
   const rows = all.filter(r => r.category === 'cash_out')
 

@@ -4,12 +4,14 @@
 import { getRecords, todayISO } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
+import { requireTab } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
 // Your ops to-dos. category==='task'. Anything past its due_date and not done is
 // flagged as overdue (red). Sorted soonest-due first; undated tasks sink last.
 export default async function Tasks() {
+  await requireTab('tasks') // 🔒 signed in + allowed to see this tab
   const today = todayISO()
   const all = await getRecords()
   const rows = all

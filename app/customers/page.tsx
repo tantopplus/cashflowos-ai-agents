@@ -1,5 +1,6 @@
 import { getRecords, m, rm, type Rec } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
+import { requireTab } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,6 +16,7 @@ function owes(r: Rec): number {
 }
 
 export default async function Customers() {
+  await requireTab('customers') // 🔒 signed in + allowed to see this tab
   const rows = await getRecords()
   const customers = rows.filter(r => r.category === 'customer')
 

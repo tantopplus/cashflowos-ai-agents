@@ -1,26 +1,53 @@
 import './globals.css'
 import type { Metadata, Viewport } from 'next'
-import Nav from './_components/Nav'
+import Nav, { type NavTab } from './_components/Nav'
 import BottomNav from './_components/BottomNav'
 import ConnStatus from './_components/ConnStatus'
 import { getPendingCount } from '@/lib/records'
+import { getCurrentUser, can } from '@/lib/auth'
+import { supabase } from '@/lib/supabase'
+import { TAB_DEFS } from '@/lib/tabs'
 
 export const metadata: Metadata = {
   title: 'TAN-AI Office',
-  description: 'Your Money Robot — one AI HQ for the whole business.',
+  description: 'Your AI back office — one place for the whole business.',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'TAN-AI Office', statusBarStyle: 'default' },
 }
 
 // theme-color drives the phone status-bar tint when installed to the home screen.
 export const viewport: Viewport = {
-  themeColor: '#FAF7F2',
+  themeColor: '#F5F7FB',
   width: 'device-width',
   initialScale: 1,
 }
 
+async function signupCount(): Promise<number> {
+  const { count } = await supabase.from('app_users').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+  return count ?? 0
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const pending = await getPendingCount()
+  const me = await getCurrentUser()
+
+  // Signed out (sign in / sign up / setup screens): no sidebar, no numbers.
+  if (!me || me.must_change_password) {
+    return (
+      <html lang="en">
+        <body>{children}</body>
+      </html>
+    )
+  }
+
+  const isOwner = me.role === 'owner'
+  const tabs: NavTab[] = TAB_DEFS
+    .filter(t => t.key !== 'dashboard' && can(me, t.key, 'view'))
+    .map(t => ({ href: t.href, label: t.label, icon: t.icon, group: t.group }))
+  const [pending, signups] = await Promise.all([
+    can(me, 'approvals', 'view') ? getPendingCount() : Promise.resolve(0),
+    isOwner ? signupCount() : Promise.resolve(0),
+  ])
+
   return (
     <html lang="en">
       <body>
@@ -28,13 +55,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* Desktop sidebar — hidden on phones (BottomNav takes over ≤768px). */}
           <aside className="side">
             <div className="brand"><img className="logo" src="/icons/logo.png" alt="" aria-hidden="true" /> TAN-AI Office</div>
-            <Nav pendingCount={pending} />
-            <p className="hint">One <code>records</code> table behind every tab. Your robots live in <code>agents/</code>.</p>
+            <Nav tabs={tabs} pendingCount={pending} signupCount={signups} isOwner={isOwner} name={me.display_name} username={me.username} />
           </aside>
-          <main className="main"><ConnStatus />{children}</main>
+          <main className="main">{isOwner ? <ConnStatus /> : null}{children}</main>
         </div>
         {/* Phone bottom bar — hidden on desktop. */}
-        <BottomNav />
+        <BottomNav tabs={tabs} isOwner={isOwner} pendingCount={pending} />
       </body>
     </html>
   )

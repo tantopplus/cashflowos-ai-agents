@@ -1,5 +1,6 @@
 import { getRecords, m, rm, type Rec } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
+import { requireTab } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +30,7 @@ function nextFollowUp(r: Rec): string {
 }
 
 export default async function Leads() {
+  await requireTab('leads') // 🔒 signed in + allowed to see this tab
   const rows = await getRecords()
   const leads = rows.filter(r => r.category === 'lead')
 
