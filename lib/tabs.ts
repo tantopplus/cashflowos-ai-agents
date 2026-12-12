@@ -2,6 +2,7 @@
 // Each person gets {view, edit} per key; the owner always has everything.
 
 export type TabKey =
+  | 'perf' | 'onevictory' | 'trend' | 'profiles'
   | 'dashboard' | 'cash-in' | 'cash-out' | 'leads' | 'customers'
   | 'content' | 'tasks' | 'approvals' | 'employees' | 'vault'
 
@@ -12,7 +13,7 @@ export type TabDef = {
   key: TabKey
   href: string
   label: string
-  group: 'Overview' | 'Money' | 'Pipeline' | 'Work' | 'Robot'
+  group: 'Dealers' | 'Overview' | 'Money' | 'Pipeline' | 'Work' | 'Robot'
   icon: IconName
   // What "Can change" unlocks on this tab, shown in the Admin tab so it's honest.
   editMeans: string
@@ -20,9 +21,14 @@ export type TabDef = {
 
 export type IconName =
   | 'home' | 'chart' | 'arrowIn' | 'arrowOut' | 'magnet' | 'users' | 'megaphone'
-  | 'check' | 'hand' | 'bot' | 'vault' | 'shield' | 'user' | 'logout' | 'sparkle' | 'send'
+  | 'check' | 'hand' | 'bot' | 'vault' | 'shield' | 'user' | 'logout' | 'sparkle' | 'send' | 'trophy' | 'trend' | 'idcard'
 
 export const TAB_DEFS: TabDef[] = [
+  // ONE Victory dealer screens (data lives in the ONE Victory Supabase project).
+  { key: 'perf', href: '/dealers?tab=perf', label: 'Performance', group: 'Dealers', icon: 'chart', editMeans: 'Dealer admin: upload performance files, edit targets, incentive rates, logo & features.' },
+  { key: 'onevictory', href: '/dealers?tab=ov', label: 'ONE Victory', group: 'Dealers', icon: 'trophy', editMeans: 'Nothing to change here — view only.' },
+  { key: 'trend', href: '/dealers?tab=trend', label: '12-Month Trend', group: 'Dealers', icon: 'trend', editMeans: 'Nothing to change here — view only.' },
+  { key: 'profiles', href: '/dealers?tab=prof', label: 'Dealer Profiles', group: 'Dealers', icon: 'idcard', editMeans: 'Can see owner IC / BRN / TIN and upload the Dealer Profile file.' },
   // Home ('/') is open to every signed-in person; this key controls whether the
   // funnel + money numbers show on it.
   { key: 'dashboard', href: '/', label: 'Dashboard numbers', group: 'Overview', icon: 'chart', editMeans: 'Nothing to change here yet — view only.' },
@@ -42,6 +48,7 @@ export const TAB_KEYS = TAB_DEFS.map(t => t.key)
 // Which records categories each tab reveals — used to filter what the
 // "Ask anything" AI is allowed to read for a given person.
 export const TAB_CATEGORIES: Record<TabKey, string[]> = {
+  'perf': [], 'onevictory': [], 'trend': [], 'profiles': [],
   'dashboard': [],
   'cash-in': ['cash_in'],
   'cash-out': ['cash_out'],
@@ -66,4 +73,13 @@ export function normalizePerms(raw: unknown): Perms {
     if (view) out[k] = { view, edit }
   }
   return out
+}
+
+// ONE Victory dealer scope: which dealers a person sees. 'ALL', 'SS|name', 'SE|name' or 'CL|cluster'.
+export const DEALER_TABS: TabKey[] = ['perf', 'onevictory', 'trend', 'profiles']
+export function cleanScope(raw: unknown): string {
+  const s = String(raw ?? '').trim()
+  if (s === 'ALL' || s === '') return 'ALL'
+  const m = s.match(/^(SS|SE|CL)\|(.{1,120})$/)
+  return m ? `${m[1]}|${m[2].trim()}` : 'ALL'
 }

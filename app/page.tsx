@@ -7,6 +7,8 @@ import FunnelBar from '@/app/_components/FunnelBar'
 import Stat from '@/app/_components/Stat'
 import AskBox from '@/app/_components/AskBox'
 import Icon from '@/app/_components/Icon'
+import DealerFrame from '@/app/_components/DealerFrame'
+import { ovConfigured } from '@/lib/ov'
 
 export const dynamic = 'force-dynamic'
 
@@ -55,6 +57,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const cards = CARDS.filter(c => can(me, c.key, 'view'))
   const suggestions = SUGGEST.filter(s => can(me, s.key, 'view')).map(s => s.q).slice(0, 4)
   const showNumbers = can(me, 'dashboard', 'view')
+  const showDealers = can(me, 'perf', 'view') && ovConfigured()
 
   let numbers: React.ReactNode = null
   if (showNumbers) {
@@ -88,12 +91,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
 
       <header className="hero">
         <h1>{greeting()}, <span>{firstName}</span></h1>
-        <p>What would you like to work on today?</p>
+        <p>{showDealers ? 'Here’s how your dealers are doing.' : 'What would you like to work on today?'}</p>
       </header>
 
       <AskBox suggestions={suggestions} />
 
-      {cards.length ? (
+      {showDealers ? (
+        <>
+          <p className="rowlabel section-gap center">Dealer performance</p>
+          <DealerFrame tab="perf" />
+        </>
+      ) : null}
+
+      {showDealers ? null : cards.length ? (
         <>
           <p className="rowlabel section-gap center">Jump back in</p>
           <div className="cards">

@@ -1,4 +1,5 @@
 import './globals.css'
+import { Suspense } from 'react'
 import type { Metadata, Viewport } from 'next'
 import Nav, { type NavTab } from './_components/Nav'
 import BottomNav from './_components/BottomNav'
@@ -40,6 +41,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   const isOwner = me.role === 'owner'
+  const isDealerAdmin = can(me, 'perf', 'edit')
   const tabs: NavTab[] = TAB_DEFS
     .filter(t => t.key !== 'dashboard' && can(me, t.key, 'view'))
     .map(t => ({ href: t.href, label: t.label, icon: t.icon, group: t.group }))
@@ -55,12 +57,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* Desktop sidebar — hidden on phones (BottomNav takes over ≤768px). */}
           <aside className="side">
             <div className="brand"><img className="logo" src="/icons/logo.png" alt="" aria-hidden="true" /> TAN-AI Office</div>
-            <Nav tabs={tabs} pendingCount={pending} signupCount={signups} isOwner={isOwner} name={me.display_name} username={me.username} />
+            <Suspense fallback={null}>
+              <Nav tabs={tabs} pendingCount={pending} signupCount={signups} isOwner={isOwner} isDealerAdmin={isDealerAdmin} name={me.display_name} username={me.username} />
+            </Suspense>
           </aside>
           <main className="main">{isOwner ? <ConnStatus /> : null}{children}</main>
         </div>
         {/* Phone bottom bar — hidden on desktop. */}
-        <BottomNav tabs={tabs} isOwner={isOwner} pendingCount={pending} />
+        <Suspense fallback={null}>
+          <BottomNav tabs={tabs} isOwner={isOwner} isDealerAdmin={isDealerAdmin} pendingCount={pending} />
+        </Suspense>
       </body>
     </html>
   )

@@ -25,3 +25,6 @@ create unique index if not exists app_users_single_owner on app_users ((role)) w
 
 -- Server-only, like every other table: RLS on with no policies = anon gets nothing.
 alter table app_users enable row level security;
+
+-- ONE Victory dealer scope per person (ALL | SS|name | SE|name | CL|cluster)
+alter table app_users add column if not exists scope text not null default 'ALL';

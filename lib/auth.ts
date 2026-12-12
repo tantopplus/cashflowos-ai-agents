@@ -4,7 +4,7 @@ import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { supabase } from './supabase'
-import { normalizePerms, type Perms, type TabKey } from './tabs'
+import { normalizePerms, cleanScope, type Perms, type TabKey } from './tabs'
 
 // 🔒 The team-login engine. Server-only.
 //  • Passwords: scrypt with a random salt per person, compared timing-safe.
@@ -30,10 +30,11 @@ export type AppUser = {
   token_version: number
   created_at: string
   last_login_at: string | null
+  scope: string // ONE Victory dealer scope: ALL | SS|name | SE|name | CL|cluster
 }
 
 const USER_COLS =
-  'id, username, display_name, role, status, perms, must_change_password, token_version, created_at, last_login_at'
+  'id, username, display_name, role, status, perms, must_change_password, token_version, created_at, last_login_at, scope'
 
 // ---------- passwords ----------
 export function hashPassword(pw: string): string {
@@ -112,7 +113,7 @@ export async function endSession() {
 }
 
 // ---------- who is signed in ----------
-const toUser = (row: any): AppUser => ({ ...row, perms: normalizePerms(row.perms) })
+const toUser = (row: any): AppUser => ({ ...row, perms: normalizePerms(row.perms), scope: cleanScope(row.scope) })
 
 // Cached per request, so layout + page + actions share one lookup.
 export const getCurrentUser = cache(async (): Promise<AppUser | null> => {

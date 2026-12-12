@@ -9,6 +9,7 @@ export type AdminUser = {
   display_name: string
   status: 'pending' | 'active' | 'disabled' | 'rejected'
   perms: Perms
+  scope: string
   created_at: string
   last_login_at: string | null
 }
@@ -16,8 +17,11 @@ export type AdminUser = {
 const fmt = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short' }) : 'never'
 
-export default function UserCard({ user }: { user: AdminUser }) {
+export type ScopeOpt = [value: string, label: string]
+
+export default function UserCard({ user, scopes }: { user: AdminUser; scopes: ScopeOpt[] }) {
   const [perms, setPerms] = useState<Perms>(user.perms)
+  const [scope, setScope] = useState(user.scope || 'ALL')
   const [dirty, setDirty] = useState(false)
   const [msg, setMsg] = useState('')
   const [temp, setTemp] = useState('')
@@ -97,8 +101,16 @@ export default function UserCard({ user }: { user: AdminUser }) {
               })}
             </tbody>
           </table>
+          <div className="scope-row">
+            <label htmlFor={`scope-${user.id}`}>Which dealers they see</label>
+            <select id={`scope-${user.id}`} value={scope} onChange={e => { setScope(e.target.value); setDirty(true) }}>
+              {scopes.some(o => o[0] === scope) ? null : <option value={scope}>{scope.replace('|', ' · ')}</option>}
+              {scopes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <small>Applies to Performance, ONE Victory, Trend and Dealer Profiles. People with &ldquo;Can change&rdquo; on Performance always see all.</small>
+          </div>
           <div className="btnrow wrap">
-            <button className="btn" disabled={pending || !dirty} onClick={() => run(() => savePerms(user.id, perms))}>
+            <button className="btn" disabled={pending || !dirty} onClick={() => run(() => savePerms(user.id, perms, scope))}>
               {dirty ? 'Save access' : 'Saved'}
             </button>
             <button className="btn ghost" disabled={pending} onClick={() => run(() => resetPassword(user.id))}>Reset password</button>

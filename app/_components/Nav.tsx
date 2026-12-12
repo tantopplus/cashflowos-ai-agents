@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import Icon from './Icon'
 import { signOut } from '@/app/auth-actions'
 import type { IconName } from '@/lib/tabs'
@@ -15,19 +15,22 @@ export async function doSignOut() {
 }
 
 export default function Nav({
-  tabs, pendingCount, signupCount, isOwner, name, username,
+  tabs, pendingCount, signupCount, isOwner, isDealerAdmin, name, username,
 }: {
   tabs: NavTab[]
   pendingCount: number
   signupCount: number
   isOwner: boolean
+  isDealerAdmin: boolean
   name: string
   username: string
 }) {
   const path = usePathname()
+  const qs = useSearchParams()
+  const here = path === '/dealers' ? `/dealers?tab=${qs.get('tab') || 'perf'}` : path
   const groups = Array.from(new Set(tabs.map(t => t.group)))
   const link = (href: string, label: string, icon: IconName, badge?: number) => (
-    <Link key={href} href={href} className={path === href ? 'active' : ''}>
+    <Link key={href} href={href} className={here === href ? 'active' : ''}>
       <span className="nav-ico"><Icon name={icon} /></span>
       <span className="nav-text">{label}</span>
       {badge ? <span className="nav-badge" aria-label={`${badge} waiting`}>{badge}</span> : null}
@@ -43,10 +46,11 @@ export default function Nav({
           {tabs.filter(t => t.group === g).map(t => link(t.href, t.label, t.icon, t.href === '/approvals' ? pendingCount : 0))}
         </div>
       ))}
-      {isOwner ? (
+      {isOwner || isDealerAdmin ? (
         <div className="nav-group">
-          <p className="nav-label">Owner</p>
-          {link('/admin', 'Admin', 'shield', signupCount)}
+          <p className="nav-label">{isOwner ? 'Owner' : 'Admin'}</p>
+          {isDealerAdmin ? link('/dealers?tab=admin', 'Dealer Admin', 'vault') : null}
+          {isOwner ? link('/admin', 'Users & access', 'shield', signupCount) : null}
         </div>
       ) : null}
 

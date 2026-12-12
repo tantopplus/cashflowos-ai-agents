@@ -6,7 +6,7 @@
 import { revalidatePath } from 'next/cache'
 import { supabase } from '@/lib/supabase'
 import { getCurrentUser, hashPassword, tempPassword } from '@/lib/auth'
-import { normalizePerms } from '@/lib/tabs'
+import { normalizePerms, cleanScope } from '@/lib/tabs'
 
 type Result = { ok: boolean; message: string; temp?: string }
 
@@ -44,11 +44,11 @@ export async function rejectUser(id: number): Promise<Result> {
   return done(`${u.display_name}'s sign-up was rejected.`)
 }
 
-export async function savePerms(id: number, perms: unknown): Promise<Result> {
+export async function savePerms(id: number, perms: unknown, scope?: unknown): Promise<Result> {
   if (!(await ownerOrNull())) return NOPE
   const u = await member(id)
   if (!u) return GONE
-  await supabase.from('app_users').update({ perms: normalizePerms(perms) }).eq('id', id)
+  await supabase.from('app_users').update({ perms: normalizePerms(perms), scope: cleanScope(scope) }).eq('id', id)
   return done(`Saved ${u.display_name}'s access.`)
 }
 

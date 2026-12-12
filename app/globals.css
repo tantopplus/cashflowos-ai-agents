@@ -403,3 +403,14 @@ code {
   .perm-grid th:not(:first-child), .perm-grid td:not(:first-child) { width: 70px; }
   .perm-grid td small { display: none; }
 }
+
+/* ---- ONE Victory dealer screens (embedded) ---- */
+.ovframe { display: block; width: 100%; height: calc(100vh - 120px); min-height: 620px; border: 1px solid var(--line); border-radius: var(--r-20); background: #F3F6FB; box-shadow: var(--shadow-1); }
+.ovframe.tall { height: calc(100vh - 60px); }
+.main:has(.ovframe.tall) { padding-top: 16px; padding-bottom: 16px; }
+@media (max-width: 768px) {
+  .ovframe, .ovframe.tall { height: calc(100vh - 150px); min-height: 520px; border-radius: var(--r-13); }
+}
+.scope-row { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.scope-row select { font: inherit; font-weight: 500; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line-2); background: #fff; color: var(--ink); max-width: 460px; }
+.scope-row small { font-weight: 400; color: var(--ink-faint); font-size: 12px; }

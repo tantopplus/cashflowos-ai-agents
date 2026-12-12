@@ -1,13 +1,15 @@
 'use client'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import Icon from './Icon'
 import { doSignOut, type NavTab } from './Nav'
 
 // The slide-up "More" sheet for phones: every tab not on the bottom bar,
 // plus Admin (owner), Password and Sign out.
 export default function MoreSheet({ tabs, open, onClose }: { tabs: NavTab[]; open: boolean; onClose: () => void }) {
-  const path = usePathname()
+  const pathname = usePathname()
+  const qs = useSearchParams()
+  const path = pathname === '/dealers' ? `/dealers?tab=${qs.get('tab') || 'perf'}` : pathname
   if (!open) return null
   return (
     <div className="ms-backdrop" onClick={onClose} role="presentation">

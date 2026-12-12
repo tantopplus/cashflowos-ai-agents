@@ -1,7 +1,25 @@
 import { supabase } from '@/lib/supabase'
 import { requireOwner } from '@/lib/auth'
 import { normalizePerms } from '@/lib/tabs'
-import UserCard, { type AdminUser } from './UserCard'
+import UserCard, { type AdminUser, type ScopeOpt } from './UserCard'
+import { ov, ovConfigured, fetchAll } from '@/lib/ov'
+import { cleanScope } from '@/lib/tabs'
+
+// Dealer scope choices, built from the live ONE Victory dealer list.
+async function scopeOptions(): Promise<ScopeOpt[]> {
+  const out: ScopeOpt[] = [['ALL', 'All dealers (Central Region)']]
+  if (!ovConfigured()) return out
+  try {
+    const ds = await fetchAll<{ ss: string; se: string; cl: string }>(() => ov().from('dealers').select('ss,se,cl,key').eq('active', true).order('key'))
+    const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort()
+    for (const s of uniq(ds.map(d => d.ss))) {
+      out.push(['SS|' + s, 'SS · ' + s])
+      for (const e of uniq(ds.filter(d => d.ss === s).map(d => d.se))) out.push(['SE|' + e, '\u00a0\u00a0\u00a0SE · ' + e])
+    }
+    for (const c of uniq(ds.map(d => d.cl))) out.push(['CL|' + c, 'Cluster · ' + c])
+  } catch {}
+  return out
+}
 
 export const dynamic = 'force-dynamic'
 
@@ -9,10 +27,11 @@ export default async function Admin() {
   const me = await requireOwner()
   const { data } = await supabase
     .from('app_users')
-    .select('id, username, display_name, status, perms, created_at, last_login_at')
+    .select('id, username, display_name, status, perms, scope, created_at, last_login_at')
     .eq('role', 'member')
     .order('created_at', { ascending: false })
-  const users: AdminUser[] = (data ?? []).map(u => ({ ...u, perms: normalizePerms(u.perms) }))
+  const users: AdminUser[] = (data ?? []).map(u => ({ ...u, perms: normalizePerms(u.perms), scope: cleanScope(u.scope) }))
+  const scopes = await scopeOptions()
 
   const groups: { title: string; hint: string; list: AdminUser[] }[] = [
     { title: 'Waiting for your approval', hint: 'New sign-ups. Approve, then tick their tabs.', list: users.filter(u => u.status === 'pending') },
@@ -42,7 +61,7 @@ export default async function Admin() {
           <section key={g.title} className="admin-group">
             <p className="rowlabel">{g.title} · {g.list.length}</p>
             {g.hint ? <p className="admin-hint">{g.hint}</p> : null}
-            {g.list.map(u => <UserCard key={u.id} user={u} />)}
+            {g.list.map(u => <UserCard key={u.id} user={u} scopes={scopes} />)}
           </section>
         ))
       )}

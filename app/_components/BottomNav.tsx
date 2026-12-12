@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import Icon from './Icon'
 import MoreSheet from './MoreSheet'
@@ -8,14 +8,17 @@ import type { NavTab } from './Nav'
 
 // The phone bottom bar (≤768px): Home + up to 3 of this person's tabs + More.
 // Everything else (incl. Admin, password, sign out) lives in the More sheet.
-export default function BottomNav({ tabs, isOwner, pendingCount }: { tabs: NavTab[]; isOwner: boolean; pendingCount: number }) {
-  const path = usePathname()
+export default function BottomNav({ tabs, isOwner, isDealerAdmin, pendingCount }: { tabs: NavTab[]; isOwner: boolean; isDealerAdmin: boolean; pendingCount: number }) {
+  const qs = useSearchParams()
+  const pathname = usePathname()
+  const path = pathname === '/dealers' ? `/dealers?tab=${qs.get('tab') || 'perf'}` : pathname
   const [open, setOpen] = useState(false)
-  const preferred = ['/approvals', '/cash-in', '/tasks', '/leads', '/cash-out']
+  const preferred = ['/dealers?tab=ov', '/dealers?tab=trend', '/dealers?tab=prof', '/approvals', '/cash-in', '/tasks', '/leads']
   const primary = preferred.map(h => tabs.find(t => t.href === h)).filter(Boolean).slice(0, 3) as NavTab[]
   const rest: NavTab[] = [
     ...tabs.filter(t => !primary.includes(t)),
-    ...(isOwner ? [{ href: '/admin', label: 'Admin', icon: 'shield', group: 'Owner' } as NavTab] : []),
+    ...(isDealerAdmin ? [{ href: '/dealers?tab=admin', label: 'Dealer Admin', icon: 'vault', group: 'Admin' } as NavTab] : []),
+    ...(isOwner ? [{ href: '/admin', label: 'Users', icon: 'shield', group: 'Owner' } as NavTab] : []),
     { href: '/account', label: 'Password', icon: 'user', group: 'You' },
   ]
   const moreActive = rest.some(t => t.href === path)
