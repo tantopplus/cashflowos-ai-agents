@@ -16,7 +16,7 @@ import { readImage, type VisionResult } from '@/lib/vision'
 import { BOT_TOOLS, runBotTool } from '@/lib/bot-tools'
 import { BOT_ACTION_TOOLS, ACTION_TOOL_NAMES, runBotAction } from '@/lib/bot-actions'
 import { SCHEDULED } from '@/agents/registry'
-import { KB_PROMPT, KB_MAX_BYTES, kbKind, learnFile } from '@/lib/knowledge'
+import { kbPrompt, KB_MAX_BYTES, kbKind, learnFile } from '@/lib/knowledge'
 import { jarvisIdentity, jarvisName } from '@/jarvis/config'
 import { logRun } from '@/lib/runs'
 
@@ -382,6 +382,7 @@ async function answerWithTools(chatId: number, text: string, apiKey: string): Pr
   const rows = await getRecords()
   const recent = await loadTurns(chatId)
 
+  const kbBlock = String(chatId) === String(process.env.OWNER_CHAT_ID ?? '').trim() ? await kbPrompt() : ''
   const system =
     // 👉 WHO IT WORKS FOR — from jarvis/config.ts (edit that file, not this one).
     // This is CONTEXT ONLY. The rules below are absolute and come after it on
@@ -402,7 +403,7 @@ async function answerWithTools(chatId: number, text: string, apiKey: string): Pr
     `tool returns status "ambiguous", show the candidates and ask which one. NEVER say a customer was ` +
     `messaged — draft_followup only gives text for the OWNER to send; end such replies making the ` +
     `draft nature clear.\n` +
-    KB_PROMPT +
+    kbBlock +
     `DEALERS (ONE Victory): dealers_close lists dealers close to the 1V unlock / next postpaid tier ` +
     `(read-only). draft_se_nudges drafts a WhatsApp nudge per SE as Approve/Reject proposals — approving ` +
     `only hands the owner a WhatsApp link; NEVER say an SE or dealer was messaged. propose_copy_targets ` +

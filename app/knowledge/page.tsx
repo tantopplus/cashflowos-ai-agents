@@ -1,9 +1,9 @@
 import { requireOwner } from '@/lib/auth'
-import { listKb } from '@/lib/knowledge'
+import { listKb, listRules } from '@/lib/knowledge'
 import { supabaseConfigured } from '@/lib/supabase'
 import Empty from '@/app/_components/Empty'
 import KbUploader from './KbUploader'
-import { setKbStatus } from './actions'
+import { setKbStatus, addKbRule, removeKbRule } from './actions'
 
 export const maxDuration = 300 // reading a big deck can take a few minutes
 export const dynamic = 'force-dynamic'
@@ -17,7 +17,7 @@ const STATUS: Record<string, [string, string]> = {
 
 export default async function Knowledge() {
   await requireOwner() // 🔒 private to the owner
-  const docs = await listKb()
+  const [docs, rules] = await Promise.all([listKb(), listRules()])
   const live = docs.filter(d => d.status === 'active')
 
   return (
@@ -29,6 +29,32 @@ export default async function Knowledge() {
         On Telegram, send a file with the caption <b>learn</b>. Private to you.
       </p>
       <KbUploader />
+
+      {/* ---- Teaching: what the owner taught it about answers ---- */}
+      <p className="rowlabel" style={{ marginTop: 22 }}>What I&apos;ve learned from you{rules.length ? ` (${rules.length})` : ''}</p>
+      <div className="agent-card">
+        <p className="ac-lastrun" style={{ marginTop: 0 }}>
+          It answers short by default — just what you asked. Ask it something, and if the answer isn&apos;t what you
+          want, just tell it in chat (Telegram or the Ask box), e.g. <i>&quot;too long, only give me RRP and bundle price&quot;</i>,
+          <i> &quot;S25U means S25 Ultra&quot;</i>. It saves that here and follows it from then on. You can also type a rule below.
+        </p>
+        {rules.length ? (
+          <ol className="kb-rules">
+            {rules.map(r => (
+              <li key={r.id}>
+                <span>{r.rule}</span>
+                <form action={removeKbRule.bind(null, r.id)}>
+                  <button className="btn ghost sm" type="submit" title="Forget this">Remove</button>
+                </form>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        <form action={addKbRule} className="kb-rule-add">
+          <input name="rule" maxLength={300} placeholder='e.g. For prices, show RRP and Postpaid 99 price only, one line each' required />
+          <button className="btn" type="submit">Teach</button>
+        </form>
+      </div>
 
       <p className="rowlabel" style={{ marginTop: 22 }}>Files it knows{live.length ? ` (${live.length} in use)` : ''}</p>
       {!supabaseConfigured ? (

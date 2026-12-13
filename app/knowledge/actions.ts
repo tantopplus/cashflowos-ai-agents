@@ -56,3 +56,17 @@ export async function setKbStatus(id: number, status: 'active' | 'archived'): Pr
   await supabase.from('kb_docs').update({ status, ...(status === 'active' ? { replaced_by: null } : {}) }).eq('id', id)
   revalidatePath('/knowledge')
 }
+
+// Teaching: the owner's own rules for how answers should look / what words mean.
+export async function addKbRule(formData: FormData): Promise<void> {
+  await owner()
+  const { addRule } = await import('@/lib/knowledge')
+  await addRule(String(formData.get('rule') || ''), 'app')
+  revalidatePath('/knowledge')
+}
+export async function removeKbRule(id: number): Promise<void> {
+  await owner()
+  const { removeRule } = await import('@/lib/knowledge')
+  await removeRule(id)
+  revalidatePath('/knowledge')
+}

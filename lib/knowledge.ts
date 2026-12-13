@@ -380,6 +380,59 @@ export const KB_TOOL = {
 }
 export const KB_PROMPT =
   'KNOWLEDGE BASE: for product / model / price / plan / promo questions call search_knowledge (try again with ' +
-  'different words if nothing matches). Answer ONLY from what it returns — quote prices exactly, and say which ' +
-  'file (and its date) the answer came from. If two files disagree, give the newest and mention the older one. ' +
-  "If it isn't there, say you couldn't find it in the files — never guess a price.\n"
+  'different words if nothing matches). Answer ONLY from what it returns — quote prices exactly, never guess a price; ' +
+  "if it isn't there, say you couldn't find it in the files. If two files disagree, give the newest.\n" +
+  'KEEP KB ANSWERS SHORT: give ONLY what was asked — usually 1–4 lines, e.g. "iPhone 17 Pro 256GB: RRP RM5,899 · ' +
+  'with Postpaid 99 RM4,499". No tables, no other models, no background, unless asked. End with the source in ' +
+  'brackets, e.g. "(Device Pricing – Jan)". If the question is vague and many items match, list at most 5 and ask which one.\n' +
+  'TEACHING: when the owner tells you how they want these answers ("too long", "next time only show…", "always ' +
+  'include…") or corrects a term or fact ("S25U means S25 Ultra", "that price is wrong, it is…"), call teach_knowledge ' +
+  'with ONE short clear instruction, then answer again following it.\n'
+
+// ---------------------------------------------------------------- teaching
+export type KbRule = { id: number; rule: string; source: string | null; created_at: string }
+
+export async function listRules(): Promise<KbRule[]> {
+  if (!supabaseConfigured) return []
+  const { data } = await supabase.from('kb_rules').select('*').order('created_at', { ascending: true }).limit(60)
+  return (data ?? []) as KbRule[]
+}
+
+export async function addRule(rule: string, source: 'chat' | 'app' | 'telegram'): Promise<KbRule | null> {
+  const r = rule.replace(/\s+/g, ' ').trim().slice(0, 300)
+  if (!r || !supabaseConfigured) return null
+  const { data } = await supabase.from('kb_rules').insert({ rule: r, source }).select('*').single()
+  return (data as KbRule) ?? null
+}
+
+export async function removeRule(id: number): Promise<void> {
+  await supabase.from('kb_rules').delete().eq('id', id)
+}
+
+// The full KB block for the owner's system prompt: the defaults + everything they taught.
+// Their rules come LAST and win over the defaults.
+export async function kbPrompt(): Promise<string> {
+  let rules: KbRule[] = []
+  try { rules = await listRules() } catch {}
+  return (
+    KB_PROMPT +
+    (rules.length
+      ? "THE OWNER'S OWN RULES for Knowledge Base answers (follow these; they override the defaults above):\n" +
+        rules.map((r, i) => `${i + 1}. ${r.rule}`).join('\n') + '\n'
+      : '')
+  )
+}
+
+export const KB_TEACH_TOOL = {
+  name: 'teach_knowledge',
+  description:
+    "Save the owner's teaching for the Knowledge Base: how they want answers (length, which fields, layout), a short " +
+    'form or nickname (e.g. "S25U = Samsung Galaxy S25 Ultra", "PP99 = Postpaid 99"), or a correction. Use when the ' +
+    'owner says things like "too long", "just give me the price", "next time also show the bundle price", or corrects you. ' +
+    'Write it as ONE short instruction in plain English.',
+  input_schema: {
+    type: 'object' as const,
+    properties: { rule: { type: 'string', description: 'e.g. "For price questions, show only RRP and the Postpaid 99 price, one line per variant."' } },
+    required: ['rule'],
+  },
+}

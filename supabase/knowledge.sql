@@ -19,3 +19,12 @@ create table if not exists kb_docs (
 );
 create index if not exists kb_docs_status_idx on kb_docs(status, created_at desc);
 alter table kb_docs enable row level security;
+
+-- Knowledge Base: the owner's teaching ("rules") — answer style, short forms, corrections.
+create table if not exists kb_rules (
+  id bigserial primary key,
+  rule text not null,
+  source text,
+  created_at timestamptz not null default now()
+);
+alter table kb_rules enable row level security;

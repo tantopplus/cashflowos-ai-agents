@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto'
 import type { Rec } from './records'
 import { rm } from './records'
 import { runAutopilot, proposeAndNotify } from './actions'
-import { KB_TOOL, searchKnowledge } from './knowledge'
+import { KB_TOOL, KB_TEACH_TOOL, searchKnowledge, addRule } from './knowledge'
 import { loadDealerState, proposeSeNudges, ownerSsName, groupBySe, CLOSE_UNLOCK, CLOSE_TIER } from './dealer-nudge'
 
 // 🔒 Don't edit — this keeps your robot safe.
@@ -122,6 +122,7 @@ export const BOT_ACTION_TOOLS = [
   },
   // ---- Knowledge Base (owner only) ----
   KB_TOOL,
+  KB_TEACH_TOOL,
   // ---- Dealer Nudge agent (ONE Victory) ----
   {
     name: 'dealers_close',
@@ -187,6 +188,13 @@ export async function runBotAction(name: string, input: any, ctx: BotActionCtx):
       if (String(chatId) !== String(process.env.OWNER_CHAT_ID ?? '').trim())
         return JSON.stringify({ status: 'no_access', message: 'The Knowledge Base is private to the owner.' })
       return JSON.stringify(await searchKnowledge(String(input?.query || '')))
+    }
+    // ---- 🟢 teach_knowledge — small + reversible (owner removes it on the Knowledge tab) ----
+    if (name === 'teach_knowledge') {
+      if (String(chatId) !== String(process.env.OWNER_CHAT_ID ?? '').trim())
+        return JSON.stringify({ status: 'no_access', message: 'Only the owner can teach the Knowledge Base.' })
+      const r = await addRule(String(input?.rule || ''), 'telegram')
+      return JSON.stringify(r ? { status: 'saved', zone: 'green', rule: r.rule, tell_user: `Learned ✅ "${r.rule}". From now on I'll answer that way. You can see or remove what I've learned on the Knowledge Base tab.` } : { status: 'error', message: 'Could not save that.' })
     }
     // ---- 🟢 dealers_close — read-only ----
     if (name === 'dealers_close') {

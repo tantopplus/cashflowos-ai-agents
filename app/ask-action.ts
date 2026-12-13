@@ -13,7 +13,7 @@ import { BOT_TOOLS, runBotTool } from '@/lib/bot-tools'
 import { bumpDailyCounter } from '@/lib/bot-memory'
 import { jarvisIdentity } from '@/jarvis/config'
 import { TAB_DEFS, TAB_CATEGORIES } from '@/lib/tabs'
-import { KB_TOOL, KB_PROMPT, searchKnowledge } from '@/lib/knowledge'
+import { KB_TOOL, KB_TEACH_TOOL, kbPrompt, searchKnowledge, addRule } from '@/lib/knowledge'
 import { loadDealerState, groupBySe, CLOSE_UNLOCK, CLOSE_TIER } from '@/lib/dealer-nudge'
 
 const DAILY_CAP = 40
@@ -66,7 +66,8 @@ export async function askOffice(questionRaw: string): Promise<{ ok: boolean; ans
     })
   }
   const ownerKb = me.role === 'owner'
-  if (ownerKb) tools.push(KB_TOOL)
+  if (ownerKb) tools.push(KB_TOOL, KB_TEACH_TOOL)
+  const kbBlock = ownerKb ? await kbPrompt() : ''
   const dealersClose = async (input: any) => {
     const st = await loadDealerState(me.role === 'owner' && input?.whole_central ? 'ALL' : dealerScope)
     if (!st) return JSON.stringify({ status: 'error', message: 'No dealer data.' })
@@ -82,7 +83,7 @@ export async function askOffice(questionRaw: string): Promise<{ ok: boolean; ans
   const system =
     jarvisIdentity() +
     `You are answering ${me.display_name} inside the TAN-AI Office web app. ` +
-    (ownerKb ? KB_PROMPT : '') +
+    kbBlock +
     `TODAY is ${day} (Malaysia time).\n` +
     `They may only see these parts of the business: ${allowedTabs.map(t => t.label).join(', ') || 'nothing yet'}. ` +
     `Your tools only contain data from those parts. If they ask about anything else (e.g. money when they can't ` +
@@ -117,7 +118,7 @@ export async function askOffice(questionRaw: string): Promise<{ ok: boolean; ans
         content: await Promise.all(uses.map(async u => ({
           type: 'tool_result' as const,
           tool_use_id: u.id,
-          content: `<<<DATA\n${u.name === 'dealers_close' && seesDealers ? await dealersClose(u.input) : u.name === 'search_knowledge' && ownerKb ? JSON.stringify(await searchKnowledge(String((u.input as any)?.query || ''))) : runBotTool(u.name, u.input, rows)}\nDATA>>>`,
+          content: `<<<DATA\n${u.name === 'dealers_close' && seesDealers ? await dealersClose(u.input) : u.name === 'search_knowledge' && ownerKb ? JSON.stringify(await searchKnowledge(String((u.input as any)?.query || ''))) : u.name === 'teach_knowledge' && ownerKb ? JSON.stringify(await addRule(String((u.input as any)?.rule || ''), 'app').then(r => (r ? { status: 'saved', rule: r.rule, tell_user: `Learned: "${r.rule}" — remove it any time on the Knowledge Base tab.` } : { status: 'error' }))) : runBotTool(u.name, u.input, rows)}\nDATA>>>`,
         }))),
       })
     }

@@ -426,3 +426,10 @@ code {
 .kb-body summary { cursor: pointer; color: var(--accent, #2563EB); }
 .kb-body pre { white-space: pre-wrap; background: #F7F9FC; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; max-height: 320px; overflow: auto; font-size: 12px; }
 .agent-card.kb-old { opacity: .72; }
+.kb-rules { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; }
+.kb-rules li > span { margin-right: 10px; }
+.kb-rules li { display: list-item; }
+.kb-rules li form { display: inline; }
+.btn.sm { padding: 4px 10px; font-size: 12.5px; }
+.kb-rule-add { display: flex; gap: 8px; margin-top: 12px; }
+.kb-rule-add input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid var(--line-2); border-radius: 10px; font: inherit; font-size: 14px; }
