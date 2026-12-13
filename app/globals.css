@@ -414,3 +414,7 @@ code {
 .scope-row { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
 .scope-row select { font: inherit; font-weight: 500; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line-2); background: #fff; color: var(--ink); max-width: 460px; }
 .scope-row small { font-weight: 400; color: var(--ink-faint); font-size: 12px; }
+.draft-text { white-space: pre-wrap; background: #F7F9FC; border: 1px solid var(--line); border-radius: var(--r-13); padding: 12px 14px; font-size: 13.5px; line-height: 1.55; color: var(--ink); margin: 10px 0 0; max-height: 320px; overflow: auto; }
+.agent-card.ready { border-color: rgba(37,211,102,.45); }
+.btn.wa { background: #1FA855; text-decoration: none; display: inline-flex; align-items: center; }
+.btn.wa:hover { background: #178a45; }

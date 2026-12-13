@@ -37,6 +37,7 @@ const CARDS: { key: TabKey; tone: string; blurb: string }[] = [
 ]
 
 const SUGGEST: { key: TabKey; q: string }[] = [
+  { key: 'perf', q: 'Which dealers are close to unlock?' },
   { key: 'cash-in', q: 'Who owes me money?' },
   { key: 'tasks', q: "What's due this week?" },
   { key: 'leads', q: 'How is my pipeline?' },

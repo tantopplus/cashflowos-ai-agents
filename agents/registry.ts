@@ -20,6 +20,19 @@ export type AgentMeta = {
 
 // Order here = order shown on the AI Employees tab.
 export const AGENTS: AgentMeta[] = [
+  // ---- Dealer agents (ONE Victory) ----
+  {
+    key: 'dealer-nudge',
+    label: 'Dealer Nudge',
+    emoji: '📣',
+    autonomyNote: '🟢 finds dealers close to the 1V unlock / next postpaid tier and drafts a nudge per SE · 🟡 you approve, then YOU send it on WhatsApp · 🔴 never sends by itself.',
+  },
+  {
+    key: 'copy-targets',
+    label: 'Target Copier',
+    emoji: '🎯',
+    autonomyNote: '🟡 proposes copying last month\'s targets into the new month; only fills empty ones after your YES.',
+  },
   // ---- Ships wired ----
   {
     key: 'vault',
@@ -274,6 +287,18 @@ export const EXECUTORS: Record<string, Executor> = {
   'leave-claim': (p) => draftOnly('leave-claim', p),
   'renewal-nudge': (p) => draftOnly('renewal-nudge', p),
   'viewing-followup': (p) => draftOnly('viewing-followup', p),
+  // Dealer agents (ONE Victory). The nudge is DRAFT-only: approving hands the owner
+  // a WhatsApp link — the owner presses send. Copy-targets only fills EMPTY targets.
+  'dealer-nudge': async (p) => {
+    const r = await draftOnly('dealer-nudge', p)
+    return { ...r, to: p?.to || null, wa: 'https://wa.me/?text=' + encodeURIComponent(r.text) }
+  },
+  'copy-targets': async (p) => {
+    const { copyTargets } = await import('@/lib/dealer-targets')
+    const out = await copyTargets(String(p?.from || ''), String(p?.to || ''))
+    await logRun('copy-targets', 'ok', out)
+    return { kind: 'targets_copied', ...out }
+  },
 }
 
 // ============================================================

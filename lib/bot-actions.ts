@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto'
 import type { Rec } from './records'
 import { rm } from './records'
 import { runAutopilot, proposeAndNotify } from './actions'
+import { loadDealerState, proposeSeNudges, ownerSsName, groupBySe, CLOSE_UNLOCK, CLOSE_TIER } from './dealer-nudge'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // The Jarvis bot's WRITE hands (V2). Where lib/bot-tools.ts only READS, these
@@ -118,6 +119,40 @@ export const BOT_ACTION_TOOLS = [
       required: ['lead', 'stage'],
     },
   },
+  // ---- Dealer Nudge agent (ONE Victory) ----
+  {
+    name: 'dealers_close',
+    description:
+      '🟢 READ-ONLY. List ONE Victory dealers close to a reward this month: within ' + CLOSE_UNLOCK +
+      ' Msian GA of the 1V unlock, or within ' + CLOSE_TIER + ' GA of the next postpaid tier. ' +
+      'Use for "who is close to unlock?", "which dealers can still hit a tier?", "how many near a tier for Kok Liang?".',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        se: { type: 'string', description: 'Optional SE name (part of it is fine) to focus on.' },
+        whole_central: { type: 'boolean', description: 'true = all Central, default = only the owner\'s own team.' },
+      },
+    },
+  },
+  {
+    name: 'draft_se_nudges',
+    description:
+      '🟢 drafts / 🟡 asks. Draft a WhatsApp nudge for each of the owner\'s SEs who has dealers close to ' +
+      'a reward, and send each as an Approve/Reject proposal. Approving only gives the owner a WhatsApp ' +
+      'link to send it THEMSELF — nothing is ever sent automatically. Use for "draft nudges for my SEs", ' +
+      '"prepare a push message for Kok Liang".',
+    input_schema: {
+      type: 'object' as const,
+      properties: { se: { type: 'string', description: 'Optional: only this SE (part of the name is fine).' } },
+    },
+  },
+  {
+    name: 'propose_copy_targets',
+    description:
+      '🟡 ASK FIRST. Propose copying last month\'s targets into the current month (only fills target ' +
+      'sets that are still empty). Use for "copy targets to December", "set this month\'s targets like last month".',
+    input_schema: { type: 'object' as const, properties: {} },
+  },
 ]
 
 export const ACTION_TOOL_NAMES = new Set(BOT_ACTION_TOOLS.map(t => t.name))
@@ -144,6 +179,48 @@ function matchRows(rows: Rec[], category: string, q: string, unpaidOnly = false)
 export async function runBotAction(name: string, input: any, ctx: BotActionCtx): Promise<string> {
   const { chatId, thresholdRM, rows } = ctx
   try {
+    // ---- 🟢 dealers_close — read-only ----
+    if (name === 'dealers_close') {
+      const ss = await ownerSsName()
+      const st = await loadDealerState(input?.whole_central || !ss ? 'ALL' : 'SS|' + ss)
+      if (!st) return JSON.stringify({ status: 'error', message: 'Dealer data is not connected or empty.' })
+      let close = st.close
+      if (input?.se) { const q = String(input.se).toLowerCase(); close = close.filter(c => c.se.toLowerCase().includes(q)) }
+      return JSON.stringify({
+        status: 'ok', month: st.month, as_of: st.asOf, days_left_in_month: st.daysLeft,
+        scope: input?.whole_central || !ss ? 'All Central' : 'SS ' + ss,
+        rules: `unlock: within ${CLOSE_UNLOCK} Msian GA of unlock; tier: within ${CLOSE_TIER} GA of next postpaid tier`,
+        total_close: close.length,
+        by_se: groupBySe(close).slice(0, 15).map(([se, l]) => ({ se, count: l.length })),
+        dealers: close.slice(0, 25).map(c => ({ dealer: c.n, code: c.xd, se: c.se, unlock_need_msian_ga: c.unlockNeed, next_tier: c.tier ? { rm: c.tier.rm, need_ga: c.tier.needGa, need_device: c.tier.needDev } : null })),
+      })
+    }
+    // ---- 🟢 draft → 🟡 propose — draft_se_nudges ----
+    if (name === 'draft_se_nudges') {
+      const ss = await ownerSsName()
+      if (!ss) return JSON.stringify({ status: 'error', message: 'No owner account found.' })
+      const r = await proposeSeNudges({ ownerSs: ss, fromName: ss.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), chatId, onlySe: input?.se ? String(input.se) : undefined })
+      return JSON.stringify(
+        r.proposed
+          ? { status: 'proposed', zone: 'yellow', sent_buttons: true, proposed: r.proposed, ses: r.ses, already_proposed: r.skipped, tell_user: `Drafted ${r.proposed} SE nudge(s) — Approve buttons sent above. Approving gives a WhatsApp link; the owner sends it themself. Nothing was sent.` }
+          : { status: 'noop', already_proposed: r.skipped, message: r.skipped ? 'Nudges for this data date were already drafted — see Approvals.' : 'No SE has dealers close to a reward right now.' },
+      )
+    }
+    // ---- 🟡 propose_copy_targets ----
+    if (name === 'propose_copy_targets') {
+      const st = await loadDealerState('SS|__none__')
+      if (!st) return JSON.stringify({ status: 'error', message: 'Dealer data is not connected or empty.' })
+      const [y, m] = st.month.split('-').map(Number)
+      const prev = `${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, '0')}`
+      const row = await proposeAndNotify({
+        agentKey: 'copy-targets',
+        idempotencyKey: `copy-targets:${prev}:${st.month}:${randomUUID()}`,
+        payload: { from: prev, to: st.month },
+        chatId,
+        text: `🎯 Copy all targets from <b>${prev}</b> into <b>${st.month}</b>? Only empty target sets are filled — anything you already set for ${st.month} is kept.`,
+      })
+      return JSON.stringify(row ? { status: 'proposed', zone: 'yellow', sent_buttons: true, tell_user: 'Proposed — tap ✅ above to copy the targets.' } : { status: 'noop' })
+    }
     // ---- 🟢/🟡 log_expense — mirrors the photo pipeline's dial, text-first. ----
     if (name === 'log_expense') {
       const amount = Number(input?.amount)

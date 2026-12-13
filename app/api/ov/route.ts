@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
+import { runDealerNudges } from '@/lib/dealer-nudge'
 import { getCurrentUser } from '@/lib/auth'
 import { ov, ovConfigured, ovAccess, fetchAll, chunks, check, inScope, type Dealer } from '@/lib/ov'
 
@@ -160,6 +161,9 @@ export async function POST(req: Request) {
       if (keys.length) check(await save('keys', keys))
       check(await save('months', [...new Set([...months, m])].sort().slice(-13)))
       if (isNewest) check(await save('asOf', /^\d{4}-\d{2}-\d{2}$/.test(body.asOf || '') ? body.asOf : m + '-01'))
+      // 🟢 After a new current-month upload: tell the owner who is close, and draft
+      // SE nudges (each waits for the owner's Approve). Runs after the reply is sent.
+      if (isNewest) after(async () => { try { await runDealerNudges('New upload') } catch (e) { console.error('[CFO] dealer nudges failed:', e) } })
       return NextResponse.json({ ok: true, dealers: dealers.length })
     }
 

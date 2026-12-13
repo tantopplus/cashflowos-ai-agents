@@ -99,15 +99,48 @@ async function getHistory(): Promise<HistItem[]> {
     .slice(0, 30)
 }
 
+// Approved dealer nudges from the last 3 days — the owner sends these themself.
+async function getReadyToSend(): Promise<{ id: number; to: string; text: string; wa: string; when: string }[]> {
+  if (!supabaseConfigured) return []
+  const since = new Date(Date.now() - 3 * 86_400_000).toISOString()
+  const { data } = await supabase
+    .from('agent_actions')
+    .select('id, result, executed_at')
+    .eq('agent_key', 'dealer-nudge')
+    .eq('status', 'executed')
+    .gt('executed_at', since)
+    .order('executed_at', { ascending: false })
+  return (data ?? [])
+    .filter((r: any) => r.result?.wa)
+    .map((r: any) => ({ id: r.id, to: r.result.to || 'WhatsApp', text: r.result.text || '', wa: r.result.wa, when: r.executed_at }))
+}
+
 export default async function Approvals() {
   const me = await requireTab('approvals') // 🔒 signed in + allowed to see this tab
-  const [pending, history] = await Promise.all([getPending(), getHistory()])
+  const [pending, history, ready] = await Promise.all([getPending(), getHistory(), getReadyToSend()])
   const live = pending.filter(p => !p.expired)
 
   return (
     <>
       <h1 className="ph">Approvals 🙋</h1>
       <p className="cap">What your robots want to do — approve or reject here, or from Telegram. Same decision either way.</p>
+
+      {/* ---- Ready to send: approved drafts — YOU press send ---- */}
+      {ready.length ? (
+        <>
+          <p className="rowlabel">Ready to send ({ready.length}) — you press send</p>
+          {ready.map(r => (
+            <div className="agent-card ready" key={r.id}>
+              <p className="ac-name"><span>📣 Nudge for {r.to}</span><span className="pill active">approved</span></p>
+              <p className="draft-text">{r.text}</p>
+              <div className="btnrow" style={{ marginTop: 10 }}>
+                <a className="btn wa" href={r.wa} target="_blank" rel="noopener noreferrer">Open in WhatsApp</a>
+              </div>
+              <p className="ac-lastrun">Nothing was sent automatically. WhatsApp opens with this text — pick {r.to}&apos;s chat and press send.</p>
+            </div>
+          ))}
+        </>
+      ) : null}
 
       {/* ---- Pending: the "needs your YES" list ---- */}
       <p className="rowlabel">Pending{live.length ? ` (${live.length})` : ''}</p>
@@ -119,13 +152,14 @@ export default async function Approvals() {
         pending.map(p => (
           <div className="agent-card" key={p.id}>
             <p className="ac-name">
-              <span>{describePayload(p.payload)}</span>
+              <span>{p.agent_key === 'dealer-nudge' ? `📣 Nudge for ${p.payload?.to || 'an SE'} — ${p.payload?.dealers ?? '?'} dealers close` : describePayload(p.payload)}</span>
               {p.expired ? (
                 <span className="pill expired">expired</span>
               ) : (
                 <span className="pill proposed">needs your YES</span>
               )}
             </p>
+            {p.agent_key === 'dealer-nudge' ? <p className="draft-text">{p.payload?.text}</p> : null}
             <p className="ac-role">
               From <b>{p.agent_key}</b> · proposed {new Date(p.proposed_at).toLocaleString('en-MY')}
             </p>

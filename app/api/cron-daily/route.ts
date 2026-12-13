@@ -5,6 +5,7 @@ import { getRecords, getFunnel, rm, todayISO, type Rec } from '@/lib/records'
 import { propose, proposeAndNotify, runAutopilot } from '@/lib/actions'
 import { SCHEDULED, type ProposalDraft } from '@/agents/registry'
 import { buildDealerBrief } from '@/lib/dealer-brief'
+import { runDealerNudges, daysLeftInMonth } from '@/lib/dealer-nudge'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // THE ONE daily cron (Vercel Hobby allows 2; we ship 1, reserve the other).
@@ -140,8 +141,21 @@ export async function GET(req: Request) {
     }
   }
 
+  // ④ MONTH-END PUSH (last 7 days): who on your team is still close, plus SE nudge
+  //    drafts. Drafts are idempotent per SE per data date, so no repeats.
+  let nudges: any = null
+  const left = daysLeftInMonth()
+  if (left <= 7) {
+    try {
+      nudges = await runDealerNudges(`⏳ Month-end push · ${left} day${left === 1 ? '' : 's'} left`)
+    } catch (e) {
+      console.error('[CFO] month-end nudges failed:', e)
+    }
+  }
+
   return Response.json({
     ok: true,
+    nudges,
     sent,
     recipients: to.length,
     brief: dealerBrief ? 'dealer' : 'money',

@@ -13,6 +13,7 @@ import { BOT_TOOLS, runBotTool } from '@/lib/bot-tools'
 import { bumpDailyCounter } from '@/lib/bot-memory'
 import { jarvisIdentity } from '@/jarvis/config'
 import { TAB_DEFS, TAB_CATEGORIES } from '@/lib/tabs'
+import { loadDealerState, groupBySe, CLOSE_UNLOCK, CLOSE_TIER } from '@/lib/dealer-nudge'
 
 const DAILY_CAP = 40
 // Which record types each lookup tool needs. A tool is only offered if the person
@@ -49,9 +50,31 @@ export async function askOffice(questionRaw: string): Promise<{ ok: boolean; ans
   const allowedTabs = TAB_DEFS.filter(t => can(me, t.key, 'view'))
   const allowedCats = new Set(allowedTabs.flatMap(t => TAB_CATEGORIES[t.key]))
   const rows = (await getRecords()).filter(r => r.category && allowedCats.has(r.category))
-  const tools = BOT_TOOLS.filter(
+  const tools: any[] = BOT_TOOLS.filter(
     t => t.name !== 'escalate' && (!TOOL_NEEDS[t.name] || TOOL_NEEDS[t.name].some(c => allowedCats.has(c))),
   )
+  // 🟢 Dealer lookup (read-only), only for people who can see dealer screens — and
+  // only over the dealers in their own scope.
+  const seesDealers = can(me, 'perf') || can(me, 'onevictory')
+  const dealerScope = me.role === 'owner' ? 'SS|' + me.display_name.toUpperCase() : can(me, 'perf', 'edit') ? 'ALL' : me.scope
+  if (seesDealers) {
+    tools.push({
+      name: 'dealers_close',
+      description: `List dealers close to a reward this month (within ${CLOSE_UNLOCK} Msian GA of the 1V unlock or ${CLOSE_TIER} GA of the next postpaid tier), within what this person may see.`,
+      input_schema: { type: 'object', properties: { se: { type: 'string', description: 'Optional SE name to focus on.' }, whole_central: { type: 'boolean', description: 'Owner only: all Central instead of own team.' } } },
+    })
+  }
+  const dealersClose = async (input: any) => {
+    const st = await loadDealerState(me.role === 'owner' && input?.whole_central ? 'ALL' : dealerScope)
+    if (!st) return JSON.stringify({ status: 'error', message: 'No dealer data.' })
+    let close = st.close
+    if (input?.se) { const q = String(input.se).toLowerCase(); close = close.filter(c => c.se.toLowerCase().includes(q)) }
+    return JSON.stringify({
+      month: st.month, as_of: st.asOf, days_left_in_month: st.daysLeft, total_close: close.length,
+      by_se: groupBySe(close).slice(0, 15).map(([se, l]) => ({ se, count: l.length })),
+      dealers: close.slice(0, 25).map(c => ({ dealer: c.n, code: c.xd, se: c.se, unlock_need_msian_ga: c.unlockNeed, next_tier: c.tier ? { rm: c.tier.rm, need_ga: c.tier.needGa } : null })),
+    })
+  }
 
   const system =
     jarvisIdentity() +
@@ -87,11 +110,11 @@ export async function askOffice(questionRaw: string): Promise<{ ok: boolean; ans
       messages.push({ role: 'assistant', content: res.content })
       messages.push({
         role: 'user',
-        content: uses.map(u => ({
+        content: await Promise.all(uses.map(async u => ({
           type: 'tool_result' as const,
           tool_use_id: u.id,
-          content: `<<<DATA\n${runBotTool(u.name, u.input, rows)}\nDATA>>>`,
-        })),
+          content: `<<<DATA\n${u.name === 'dealers_close' && seesDealers ? await dealersClose(u.input) : runBotTool(u.name, u.input, rows)}\nDATA>>>`,
+        }))),
       })
     }
     return { ok: true, answer: 'That took too many steps — try asking a simpler question.' }

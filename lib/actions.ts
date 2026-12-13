@@ -137,6 +137,12 @@ export async function executeClaimed(
 // confirmation and the in-app toast so both front doors say the same thing.
 export function summarizeResult(result: any): string {
   if (!result || typeof result !== 'object') return 'Done ✅'
+  if (result.kind === 'draft' && result.wa) {
+    return `📝 Draft ready for <b>${result.to || 'WhatsApp'}</b> — nothing was sent.\n👉 <a href="${result.wa}">Open in WhatsApp</a>, pick the chat and press send.\n(Same button is on the Approvals tab.)`
+  }
+  if (result.kind === 'targets_copied') {
+    return `🎯 Copied ${result.copied} target set${result.copied === 1 ? '' : 's'} from ${result.from} to ${result.to}${result.kept ? ` (kept ${result.kept} you had already set)` : ''}.`
+  }
   if (result.kind === 'draft') {
     return `📝 Draft ready (${result.channel || 'manual'}) — open the app to review &amp; send. Nothing was sent.`
   }
