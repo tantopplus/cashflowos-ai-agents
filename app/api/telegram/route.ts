@@ -16,6 +16,7 @@ import { readImage, type VisionResult } from '@/lib/vision'
 import { BOT_TOOLS, runBotTool } from '@/lib/bot-tools'
 import { BOT_ACTION_TOOLS, ACTION_TOOL_NAMES, runBotAction } from '@/lib/bot-actions'
 import { SCHEDULED } from '@/agents/registry'
+import { KB_PROMPT, KB_MAX_BYTES, kbKind, learnFile } from '@/lib/knowledge'
 import { jarvisIdentity, jarvisName } from '@/jarvis/config'
 import { logRun } from '@/lib/runs'
 
@@ -28,7 +29,7 @@ import { logRun } from '@/lib/runs'
 // safely without doing anything. No YES = no action.
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60 // the approve path files rows; give it headroom
+export const maxDuration = 300 // reading a big deck (Knowledge Base) can take a few minutes
 
 // Who may talk to this bot. FAIL CLOSED: an empty allowlist = "not set up yet" =
 // nobody is authorized, forcing you to add your own Telegram id first.
@@ -247,6 +248,15 @@ async function handleMessage(msg: any): Promise<Response> {
   // runs inside after() so Telegram gets its fast 200 and never retries (a retry
   // would duplicate the proposal). after() from next/server behaves the same in
   // `next dev` and prod (waitUntil from @vercel/functions does not).
+  // "learn" caption → the Knowledge Base agent (owner only). Anything else → Vault.
+  if ((msg.photo || msg.document) && /^\/?(learn|kb)\b/i.test(String(msg.caption || '').trim())) {
+    if (!isOwner(msg.from?.id)) {
+      await sendMessage(chatId, '📚 Only the owner can teach the Knowledge Base.')
+      return Response.json({ ok: true })
+    }
+    after(() => runLearnPipeline(msg).catch(e => console.error('[CFO] learn pipeline threw:', e)))
+    return Response.json({ ok: true })
+  }
   if (msg.photo || msg.document) {
     after(() =>
       runVaultPipeline(msg).catch(e => console.error('[CFO] vault pipeline threw:', e)),
@@ -392,6 +402,7 @@ async function answerWithTools(chatId: number, text: string, apiKey: string): Pr
     `tool returns status "ambiguous", show the candidates and ask which one. NEVER say a customer was ` +
     `messaged — draft_followup only gives text for the OWNER to send; end such replies making the ` +
     `draft nature clear.\n` +
+    KB_PROMPT +
     `DEALERS (ONE Victory): dealers_close lists dealers close to the 1V unlock / next postpaid tier ` +
     `(read-only). draft_se_nudges drafts a WhatsApp nudge per SE as Approve/Reject proposals — approving ` +
     `only hands the owner a WhatsApp link; NEVER say an SE or dealer was messaged. propose_copy_targets ` +
@@ -465,6 +476,55 @@ async function answerWithTools(chatId: number, text: string, apiKey: string): Pr
     console.error('[CFO] Jarvis tool loop error:', e)
   }
   return answer
+}
+
+// ============================================================
+// runLearnPipeline — Knowledge Base: read a file once, remember it, and ask
+// (🟡) if it overlaps an older file. Runs inside after().
+// ============================================================
+async function runLearnPipeline(msg: any): Promise<void> {
+  const chatId = msg.chat?.id
+  let fileId: string | undefined, filename = 'file', mime = '', size = 0
+  if (msg.document) {
+    fileId = msg.document.file_id; filename = msg.document.file_name || 'file'
+    mime = (msg.document.mime_type || '').toLowerCase(); size = Number(msg.document.file_size || 0)
+  } else if (msg.photo?.length) {
+    const p = msg.photo[msg.photo.length - 1]
+    fileId = p.file_id; filename = `photo-${new Date().toISOString().slice(0, 10)}.jpg`; mime = 'image/jpeg'; size = Number(p.file_size || 0)
+  }
+  if (!fileId) return
+  if (!kbKind(filename, mime)) {
+    await sendMessage(chatId, '📚 I can learn from PDF, Excel (.xlsx), CSV, PowerPoint (.pptx) and photos.')
+    return
+  }
+  if (size > KB_MAX_BYTES) {
+    await sendMessage(chatId, '📚 That file is over 20 MB — Telegram won\'t let me download it. Upload it on the Knowledge tab in the app instead.')
+    return
+  }
+  const info = await getFilePath(fileId)
+  const bytes = info ? await downloadFileBytes(info.file_path) : null
+  if (!bytes?.length) {
+    await sendMessage(chatId, '📚 I couldn\'t fetch that file from Telegram — try sending it again.')
+    return
+  }
+  await sendMessage(chatId, `📚 Reading <b>${filename.replace(/[&<>]/g, '')}</b>… this can take a minute or two for a big deck.`)
+  try {
+    const r = await learnFile({ bytes, filename, mime, source: 'telegram', chatId })
+    if (r.status === 'duplicate') {
+      await sendMessage(chatId, `📚 I already know this exact file (<b>${r.doc.title}</b>) — nothing to do.`)
+      return
+    }
+    const d = r.doc
+    await sendMessage(
+      chatId,
+      `📚 Learned <b>${d.title}</b>${d.summary ? `\n<i>${d.summary}</i>` : ''}\n` +
+        `${d.topics.length ? `Covers ${d.topics.length} items, e.g. ${d.topics.slice(0, 5).join(', ')}.\n` : ''}` +
+        (r.proposed ? 'It overlaps an older file — see the question above.' : 'Ask me anything about it, e.g. "price of ' + (d.topics[0] || 'xx model') + '?"'),
+    )
+  } catch (e: any) {
+    console.error('[CFO] learn failed:', e)
+    await sendMessage(chatId, `📚 I couldn't learn that file: ${String(e?.message || e).slice(0, 200)}`)
+  }
 }
 
 // ============================================================

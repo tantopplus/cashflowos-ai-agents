@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto'
 import type { Rec } from './records'
 import { rm } from './records'
 import { runAutopilot, proposeAndNotify } from './actions'
+import { KB_TOOL, searchKnowledge } from './knowledge'
 import { loadDealerState, proposeSeNudges, ownerSsName, groupBySe, CLOSE_UNLOCK, CLOSE_TIER } from './dealer-nudge'
 
 // 🔒 Don't edit — this keeps your robot safe.
@@ -119,6 +120,8 @@ export const BOT_ACTION_TOOLS = [
       required: ['lead', 'stage'],
     },
   },
+  // ---- Knowledge Base (owner only) ----
+  KB_TOOL,
   // ---- Dealer Nudge agent (ONE Victory) ----
   {
     name: 'dealers_close',
@@ -179,6 +182,12 @@ function matchRows(rows: Rec[], category: string, q: string, unpaidOnly = false)
 export async function runBotAction(name: string, input: any, ctx: BotActionCtx): Promise<string> {
   const { chatId, thresholdRM, rows } = ctx
   try {
+    // ---- 🟢 search_knowledge — read-only, and ONLY for the owner ----
+    if (name === 'search_knowledge') {
+      if (String(chatId) !== String(process.env.OWNER_CHAT_ID ?? '').trim())
+        return JSON.stringify({ status: 'no_access', message: 'The Knowledge Base is private to the owner.' })
+      return JSON.stringify(await searchKnowledge(String(input?.query || '')))
+    }
     // ---- 🟢 dealers_close — read-only ----
     if (name === 'dealers_close') {
       const ss = await ownerSsName()

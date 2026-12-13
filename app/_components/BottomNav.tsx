@@ -18,6 +18,7 @@ export default function BottomNav({ tabs, isOwner, isDealerAdmin, pendingCount }
   const rest: NavTab[] = [
     ...tabs.filter(t => !primary.includes(t)),
     ...(isDealerAdmin ? [{ href: '/dealers?tab=admin', label: 'Dealer Admin', icon: 'vault', group: 'Admin' } as NavTab] : []),
+    ...(isOwner ? [{ href: '/knowledge', label: 'Knowledge', icon: 'book', group: 'Owner' } as NavTab] : []),
     ...(isOwner ? [{ href: '/admin', label: 'Users', icon: 'shield', group: 'Owner' } as NavTab] : []),
     { href: '/account', label: 'Password', icon: 'user', group: 'You' },
   ]

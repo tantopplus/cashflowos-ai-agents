@@ -33,6 +33,12 @@ export const AGENTS: AgentMeta[] = [
     emoji: '🎯',
     autonomyNote: '🟡 proposes copying last month\'s targets into the new month; only fills empty ones after your YES.',
   },
+  {
+    key: 'kb-replace',
+    label: 'Knowledge Base',
+    emoji: '📚',
+    autonomyNote: '🟢 reads & remembers the files you teach it and answers product/price questions · 🟡 asks before a new file replaces an older one (old file kept, never deleted).',
+  },
   // ---- Ships wired ----
   {
     key: 'vault',
@@ -292,6 +298,12 @@ export const EXECUTORS: Record<string, Executor> = {
   'dealer-nudge': async (p) => {
     const r = await draftOnly('dealer-nudge', p)
     return { ...r, to: p?.to || null, wa: 'https://wa.me/?text=' + encodeURIComponent(r.text) }
+  },
+  'kb-replace': async (p) => {
+    const { retireDocs } = await import('@/lib/knowledge')
+    const out = await retireDocs(Number(p?.new_id), (p?.old_ids || []) as number[])
+    await logRun('kb-replace', 'ok', { replaced: out.count })
+    return out
   },
   'copy-targets': async (p) => {
     const { copyTargets } = await import('@/lib/dealer-targets')

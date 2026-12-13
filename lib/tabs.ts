@@ -21,7 +21,7 @@ export type TabDef = {
 
 export type IconName =
   | 'home' | 'chart' | 'arrowIn' | 'arrowOut' | 'magnet' | 'users' | 'megaphone'
-  | 'check' | 'hand' | 'bot' | 'vault' | 'shield' | 'user' | 'logout' | 'sparkle' | 'send' | 'trophy' | 'trend' | 'idcard'
+  | 'check' | 'hand' | 'bot' | 'vault' | 'shield' | 'user' | 'logout' | 'sparkle' | 'send' | 'trophy' | 'trend' | 'idcard' | 'book'
 
 export const TAB_DEFS: TabDef[] = [
   // ONE Victory dealer screens (data lives in the ONE Victory Supabase project).

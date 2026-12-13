@@ -140,6 +140,9 @@ export function summarizeResult(result: any): string {
   if (result.kind === 'draft' && result.wa) {
     return `📝 Draft ready for <b>${result.to || 'WhatsApp'}</b> — nothing was sent.\n👉 <a href="${result.wa}">Open in WhatsApp</a>, pick the chat and press send.\n(Same button is on the Approvals tab.)`
   }
+  if (result.kind === 'kb_replaced') {
+    return `📚 Done — answers now use <b>${result.new_title}</b>. Set aside (kept, not deleted): ${result.titles.join(', ') || 'nothing — it was already replaced'}.`
+  }
   if (result.kind === 'targets_copied') {
     return `🎯 Copied ${result.copied} target set${result.copied === 1 ? '' : 's'} from ${result.from} to ${result.to}${result.kept ? ` (kept ${result.kept} you had already set)` : ''}.`
   }

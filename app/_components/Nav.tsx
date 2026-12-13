@@ -50,6 +50,7 @@ export default function Nav({
         <div className="nav-group">
           <p className="nav-label">{isOwner ? 'Owner' : 'Admin'}</p>
           {isDealerAdmin ? link('/dealers?tab=admin', 'Dealer Admin', 'vault') : null}
+          {isOwner ? link('/knowledge', 'Knowledge Base', 'book') : null}
           {isOwner ? link('/admin', 'Users & access', 'shield', signupCount) : null}
         </div>
       ) : null}
